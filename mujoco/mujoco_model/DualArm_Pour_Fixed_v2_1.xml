@@ -1,0 +1,805 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 标准 XML 文件声明，指定版本为 1.0，字符编码为 UTF-8（确保中文注释、特殊字符正常显示）。 -->
+<!-- 左右手反向，右手手指位置反向 -->
+<mujoco model="dexhand_dual_arm_fixed_v6"><!--MuJoCo 模型的根标签，model 属性定义模型名称（双灵巧手机械臂固定版本 v6），所有配置均嵌套在此标签内。 -->
+    <compiler angle="radian" meshdir="meshes"/>
+    <!-- 编译配置
+    angle="radian"：所有角度参数的单位为弧度（MuJoCo 首选单位，也可设为 degree）；
+    meshdir="meshes"：指定网格文件（STL/OBJ 等几何模型）的根目录为 meshes/，后续所有 <mesh> 标签的 file 路径均基于此目录。 -->
+    <option gravity="0 0 -9.81" iterations="100" solver="Newton" integrator="implicit" timestep="0.001" cone="elliptic" impratio="100"/>
+    <!--物理仿真核心参数 
+    gravity="0 0 -9.81"：重力加速度向量（x=0, y=0, z=-9.81 m/s²），z 轴负方向对应 “向下”，符合现实物理；
+    iterations="100"：约束求解器的迭代次数（次数越高，接触 / 关节约束计算越精准，但仿真速度越慢）；
+    solver="Newton"：使用牛顿法求解约束方程（高精度，适合机械臂这类复杂接触场景）；
+    integrator="implicit"：隐式积分器（数值稳定性极强，适合刚性系统，避免机械臂 “抖动”）；
+    timestep="0.001"：仿真步长（1ms），步长越小，仿真精度越高，实时性越低；
+    cone="elliptic"：接触锥类型为椭圆锥（更贴合真实世界的摩擦接触模型）；
+    impratio="100"：冲量比（调节接触力与关节力的权重，值越大，接触约束优先级越高）。 -->
+
+    <visual>
+        <global offwidth="1920" offheight="1080"/>
+        <headlight ambient="0.50 0.50 0.50" diffuse="0.50 0.50 0.50" specular="0.50 0.50 0.50"/>
+    </visual>
+    <!-- 视觉渲染配置
+    <global>：全局渲染参数，offwidth/offheight 定义离线渲染 / 窗口渲染的分辨率（1920×1080）；
+    <headlight>：环境主光源参数：
+    ambient：环境光（无方向，均匀照亮场景）；
+    diffuse：漫反射光（物体表面的基础亮度）；
+    specular：镜面反射光（物体高光区域亮度）；
+    三者值均为 0.5，说明光源无色彩偏向，亮度中等。 -->
+
+    <default>
+        <joint damping="1"/>
+        <geom condim="3" solref="0.01 0.9" solimp="0.9 0.999 0.005" friction="1. 0.1 0.01"/>
+    </default>
+    <size njmax="1000" nconmax="1000"/>
+    <!-- 默认属性（全局复用）
+    定义所有 <joint>/<geom> 的默认属性（无需重复写，子标签可覆盖）：
+    <joint damping="1"/>：所有关节默认阻尼为 1（降低关节运动的 “惯性抖动”）；
+    <geom>：所有几何形状的默认物理属性：
+    condim="3"：接触维度为 3（完整的 3D 接触约束）；
+    solref="0.01 0.9"：接触求解的参考刚度 / 阻尼（0.01 为刚度时间常数，0.9 为阻尼系数，值越大接触越 “硬”）；
+    solimp="0.9 0.999 0.005"：接触导入参数（调节接触力的收敛速度，避免穿透）；
+    friction="1. 0.1 0.01"：摩擦系数（依次为滑动摩擦、扭转摩擦、滚动摩擦）。 -->
+    <!-- 内存 / 约束上限
+    定义仿真的最大资源上限：
+    njmax="1000"：最大关节数量（1000 足够支撑双手机械臂）；
+    nconmax="1000"：最大接触对数量（避免复杂接触时超出限制）。 -->
+
+    <asset>
+        <material name="white" rgba="1 1 1 1"/>
+    <!-- 资源资产（<asset>）：几何 / 材质 / 纹理
+    该模块定义所有可复用的 “资源”（网格、材质、纹理），后续 <geom> 可直接引用名称。
+        基础材质
+        定义名为 white 的材质，rgba 为颜色 + 透明度（白、不透明）。 -->
+
+        <!-- 机械臂网格 -->
+        <mesh name="base_link" file="base_link.STL" />
+        <mesh name="link1" file="link1.STL" />
+        <mesh name="link2" file="link2.STL" />
+        <mesh name="link3" file="link3.STL" />
+        <mesh name="link4" file="link4.STL" />
+        <mesh name="link5" file="link5.STL" />
+        <mesh name="link6" file="link6.STL" />
+        <!-- 机械臂连杆网格
+        定义机械臂 6 个连杆的几何网格（STL 格式，来自 meshes/ 目录），name 为唯一标识，后续 <geom> 通过 mesh="link1" 引用。 -->
+
+        <!-- 左手网格 -->
+        <mesh name="left_hand_base" file="left_hand_base.STL"/>
+        <mesh name="l_f_link1_1" file="l_f_link1_1.STL"/>
+        <mesh name="l_f_link1_2" file="l_f_link1_2.STL"/>
+        <mesh name="l_f_link1_3" file="l_f_link1_3.STL"/>
+        <mesh name="l_f_link1_4" file="l_f_link1_4.STL"/>
+        <mesh name="l_f_link2_1" file="l_f_link2_1.STL"/>
+        <mesh name="l_f_link2_2" file="l_f_link2_2.STL"/>
+        <mesh name="l_f_link2_3" file="l_f_link2_3.STL"/>
+        <mesh name="l_f_link2_4" file="l_f_link2_4.STL"/>
+        <mesh name="l_f_link3_1" file="l_f_link3_1.STL"/>
+        <mesh name="l_f_link3_2" file="l_f_link3_2.STL"/>
+        <mesh name="l_f_link3_3" file="l_f_link3_3.STL"/>
+        <mesh name="l_f_link3_4" file="l_f_link3_4.STL"/>
+        <mesh name="l_f_link4_1" file="l_f_link4_1.STL"/>
+        <mesh name="l_f_link4_2" file="l_f_link4_2.STL"/>
+        <mesh name="l_f_link4_3" file="l_f_link4_3.STL"/>
+        <mesh name="l_f_link4_4" file="l_f_link4_4.STL"/>
+        <mesh name="l_f_link5_1" file="l_f_link5_1.STL"/>
+        <mesh name="l_f_link5_2" file="l_f_link5_2.STL"/>
+        <mesh name="l_f_link5_3" file="l_f_link5_3.STL"/>
+        <mesh name="l_f_link5_4" file="l_f_link5_4.STL"/>
+        <!-- 左手 / 右手手指网格（以左手为例，右手仅前缀不同）
+        命名规则：l_f=left finger（左手指），r_f=right finger（右手指）；
+        数字规则：linkX_Y 中，X=1~5 对应拇指 / 食指 / 中指 / 无名指 / 小指，Y=1~4 对应手指的第 1~4 节连杆。 -->
+
+        <!-- 右手网格 (使用独立的右手模型) -->
+        <mesh name="right_hand_base" file="right_hand_base.stl"/>
+        <mesh name="r_f_link1_1" file="r_f_link1_1.STL"/>
+        <mesh name="r_f_link1_2" file="r_f_link1_2.STL"/>
+        <mesh name="r_f_link1_3" file="r_f_link1_3.STL"/>
+        <mesh name="r_f_link1_4" file="r_f_link1_4.STL"/>
+        <mesh name="r_f_link2_1" file="r_f_link2_1.STL"/>
+        <mesh name="r_f_link2_2" file="r_f_link2_2.STL"/>
+        <mesh name="r_f_link2_3" file="r_f_link2_3.STL"/>
+        <mesh name="r_f_link2_4" file="r_f_link2_4.STL"/>
+        <mesh name="r_f_link3_1" file="r_f_link3_1.STL"/>
+        <mesh name="r_f_link3_2" file="r_f_link3_2.STL"/>
+        <mesh name="r_f_link3_3" file="r_f_link3_3.STL"/>
+        <mesh name="r_f_link3_4" file="r_f_link3_4.STL"/>
+        <mesh name="r_f_link4_1" file="r_f_link4_1.STL"/>
+        <mesh name="r_f_link4_2" file="r_f_link4_2.STL"/>
+        <mesh name="r_f_link4_3" file="r_f_link4_3.STL"/>
+        <mesh name="r_f_link4_4" file="r_f_link4_4.STL"/>
+        <mesh name="r_f_link5_1" file="r_f_link5_1.STL"/>
+        <mesh name="r_f_link5_2" file="r_f_link5_2.STL"/>
+        <mesh name="r_f_link5_3" file="r_f_link5_3.STL"/>
+        <mesh name="r_f_link5_4" file="r_f_link5_4.STL"/>
+
+        <!-- 触觉传感器网格 -->
+        <mesh name="f1" file="F1b.stl" scale=".001 .001 .001"/>
+        <mesh name="f2" file="F2b.stl" scale=".001 .001 .001"/>
+        <mesh name="f3" file="F3b.stl" scale=".001 .001 .001"/>
+        <mesh name="f4" file="F4b.stl" scale=".001 .001 .001"/>
+        <mesh name="f5" file="F5b.stl" scale=".001 .001 .001"/>
+        <mesh name="f6" file="F6b.stl" scale=".001 .001 .001"/>
+        <mesh name="f7" file="F7b.stl" scale=".001 .001 .001"/>
+        <!-- 触觉传感器网格
+        定义 7 个触觉传感器的几何网格，scale 为缩放系数（将原始网格缩小 1000 倍，适配机械手指尺寸）。 -->
+
+        <texture name="grid" type="2d" builtin="checker" width="512" height="512" rgb1=".1 .2 .3" rgb2=".2 .3 .4"/>
+        <material name="grid" texture="grid" texrepeat="2 2" texuniform="true" reflectance=".2"/>
+        <texture name="wood" type="2d" file="./meshes/wood_texture.png" width="512" height="512"/>
+        <material name="wood" texture="wood" texrepeat="1 1" texuniform="false" reflectance=".2" specular="0.5"/>
+        <!-- 纹理 / 材质扩展
+        <texture>：定义纹理（棋盘格纹理 grid、木纹纹理 wood）；
+        <material>：将纹理绑定为材质，texrepeat 为纹理重复次数，reflectance 为反射率，specular 为镜面反射强度。 -->
+    </asset>
+
+    <worldbody>
+        <geom type="plane" size="1.5 1.5 .01" material="grid"/>
+        <!-- 地面平面
+        定义无限大地面（type="plane"），size 为平面范围（1.5×1.5m），贴棋盘格纹理。 -->
+
+        <!-- 中央基座 -->
+        <!-- <body name="central_base" pos="0 0 0">
+            <inertial pos="0 0 0.1" mass="2.0" diaginertia="0.01 0.01 0.01"/>
+            <geom type="box" size="0.2 0.4 0.1" pos="0 0 0.1" material="white"/> -->
+            <!-- pos="0 0 0"：基座的初始位置（相对于父体的坐标）。
+            这里父体是 <worldbody>（世界坐标系），因此 pos="0 0 0" 表示基座的原点与世界坐标系原点重合（x=0, y=0, z=0）。
+            物理意义：基座固定在仿真世界的正中心（地面高度为 z=0，基座底部与地面齐平）。 -->
+            <!-- <inertial>：定义 <body> 的惯性属性（刚体的核心物理特征，决定其运动规律），MuJoCo 基于这些参数计算刚体的动力学（受力后的加速度、旋转等）。
+            关键参数：
+            pos="0 0 0.1"：质心位置（相对于 <body> 自身原点的坐标）。基座 <body> 的原点在 (0,0,0)，质心在 (0,0,0.1)（z 轴向上 0.1m）。
+            👉 物理意义：基座的质量中心在其几何中心（后续 geom 尺寸为 z 向 0.2m，0.1m 正是几何中心），符合 “均匀刚体” 的物理特性。
+            mass="2.0"：基座的质量，单位为千克（kg）。
+            👉 取值逻辑：2kg 是一个合理的 “轻型机械臂基座” 质量 —— 足够稳定支撑左右机械臂（单臂约 0.8kg），又不会因过重导致仿真效率下降。
+            diaginertia="0.01 0.01 0.01"：对角转动惯量（绕 x、y、z 轴的转动惯量），单位为 kg・m²。转动惯量描述刚体 “抵抗旋转” 的能力，值越大，旋转越困难。
+            👉 取值逻辑：三个轴的值相等（0.01），说明基座在 x/y/z 三个方向的旋转惯性相同，是 “对称刚体” 的典型配置；0.01 的数值适配 2kg 质量 + 0.2×0.4×0.1m 尺寸的长方体刚体（符合转动惯量计算公式：I=121​m(l2+w2)）。 -->
+            <!-- <geom>：定义 <body> 的几何形状（可视化 + 碰撞检测的核心），MuJoCo 中 <geom> 是 “可见、可碰撞” 的实体，而 <body> 是 “物理逻辑” 的载体。
+            关键参数：
+            type="box"：几何形状类型为长方体（box），其他常见类型还有 sphere（球体）、cylinder（圆柱体）、mesh（自定义网格）。
+            size="0.2 0.4 0.1"：长方体的半尺寸（MuJoCo 中 box 的 size 是 “半长、半宽、半高”），因此实际尺寸为：
+            长度（x 轴）：0.2×2 = 0.4m
+            宽度（y 轴）：0.4×2 = 0.8m
+            高度（z 轴）：0.1×2 = 0.2m
+            👉 取值逻辑：y 轴宽度 0.8m 足够容纳左右机械臂（左臂 pos=0 0.25 0.2，右臂 pos=0 -0.25 0.2），x 轴 0.4m 保证基座稳定，z 轴 0.2m 保证高度适配机械臂安装。
+            pos="0 0 0.1"：几何形状相对于 <body> 原点的位置。
+            👉 物理意义：长方体的底部（z=0）与 <body> 原点（z=0）齐平，顶部（z=0.2）与机械臂安装高度衔接，质心（z=0.1）与 <inertial> 的质心位置一致（保证物理仿真的准确性）。
+            material="white"：引用 <asset> 中定义的 white 材质（rgba="1 1 1 1"，白色不透明）。
+            👉 视觉意义：基座显示为白色，与机械臂的白色连杆视觉统一，便于区分其他物体（如木质待抓取棍）。 -->
+
+            <!-- ================= 左臂系统 ================= -->
+            <body name="left_arm_base" pos="0 0 0">
+                <inertial pos="-0.000433 -0.0000355 0.059943" mass="0.84108" diaginertia="0.001726 0.001710 0.000904"/>
+                <geom type="mesh" mesh="base_link" material="white"/>
+                
+                <body name="left_Link1" pos="0 0 0.2405">
+                    <inertial pos="0.0 0.021108 -0.025185" mass="0.59356" diaginertia="0.001266 0.001182 0.000561"/>
+                    <joint name="left_joint1" type="hinge" axis="0 0 1" range="-3.1 3.1"/>
+                    <geom type="mesh" mesh="link1" material="white"/>
+                    
+                    <body name="left_Link2" pos="0 0 0" euler="1.5708 0 1.5708">
+                        <inertial pos="0.152256 0.0 -0.006203" mass="0.86418" diaginertia="0.000892 0.007338 0.006979"/>
+                        <joint name="left_joint2" type="hinge" axis="0 0 1" range="-2.268 2.268"/>
+                        <geom type="mesh" mesh="link2" material="white"/>
+                        
+                        <body name="left_Link3" pos="0.256 0 0" euler="0 0 1.5708">
+                            <inertial pos="0.0 -0.059593 0.010569" mass="0.28963" diaginertia="0.000637 0.000156 0.000614"/>
+                            <joint name="left_joint3" type="hinge" axis="0 0 1" range="-2.355 2.355"/>
+                            <geom type="mesh" mesh="link3" material="white"/>
+                            
+                            <body name="left_Link4" pos="0 -0.21 0" euler="1.5708 0 0">
+                                <inertial pos="0.0 -0.018042 -0.021539" mass="0.23942" diaginertia="0.000286 0.000263 0.000120"/>
+                                <joint name="left_joint4" type="hinge" axis="0 0 1" range="-3.1 3.1"/>
+                                <geom type="mesh" mesh="link4" material="white"/>
+                                
+                                <body name="left_Link5" pos="0 0 0" euler="-1.5708 0 0">
+                                    <inertial pos="0.0 -0.059381 0.007368" mass="0.21880" diaginertia="0.000351 0.000105 0.000334"/>
+                                    <joint name="left_joint5" type="hinge" axis="0 0 1" range="-2.233 2.233"/>
+                                    <geom type="mesh" mesh="link5" material="white"/>
+                                    
+                                    <body name="left_Link6" pos="0 -0.144 0" euler="1.5708 0 0">
+                                        <inertial pos="0.000714 -0.000397 -0.012672" mass="0.06490" diaginertia="0.0000203 0.0000188 0.0000318"/>
+                                        <joint name="left_joint6" type="hinge" axis="0 0 1" range="-6.28 6.28"/>
+                                        <geom type="mesh" mesh="link6" material="white"/>
+
+                                        <!-- 左手手掌 -->
+                                        <body name="left_hand_base" pos="0 0 0" quat="1 0 0 0">
+                                            <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.75294 0.75294 0.75294 1" mesh="left_hand_base"/>
+                                            <geom type="mesh" rgba="0.75294 0.75294 0.75294 1" mesh="left_hand_base" />
+                                            
+                                            <!-- 左手拇指 -->
+                                            <body name="l_f_link1_1" pos="0.032783 -0.023781 0.11211" quat="0.775383 -0.151562 0.0221299 -0.612635">
+                                                <joint name="l_f_joint1_1" axis="0 0 1" range="0 2.2" actuatorfrcrange="-10 10"/>
+                                                <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="l_f_link1_1"/>
+                                                <geom type="mesh" rgba="0.6 0.6 0.6 1" mesh="l_f_link1_1" />
+                                                <body name="l_f_link1_2" pos="0.0083307 0 0" quat="0.707105 0.707108 0 0">
+                                                    <joint name="l_f_joint1_2" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                    <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="l_f_link1_2"/>
+                                                    <geom name="l_f_link1_2" type="mesh" rgba="0.6 0.6 0.6 1" mesh="l_f_link1_2"/>
+                                                    <body name="l_f_link1_3" pos="0.043 0 0">
+                                                        <joint name="l_f_joint1_3" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                        <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="l_f_link1_3"/>
+                                                        <geom name="l_f_link1_3" type="mesh" rgba="0.6 0.6 0.6 1" mesh="l_f_link1_3" />
+                                                        <body name="l_f_link1_4" pos="0.025 0 0">
+                                                            <joint name="l_f_joint1_4" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                            <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="l_f_link1_4"/>
+                                                            <geom name="l_f_link1_4" type="mesh" rgba="0.6 0.6 0.6 1" mesh="l_f_link1_4"/>
+                                                            <body pos="0.0425 -0.0188 -0.0042" quat="0.69101 -0.15003 -0.69101 -0.15003">
+                                                                <body name="force1_f1" pos="0 0 0.02"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f1"/></body>
+                                                                <body name="force1_f2" pos="0 0 0.0192"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f2"/></body>
+                                                                <body name="force1_f3" pos="0.00545 0 0.02"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f3"/></body>
+                                                                <body name="force1_f4" pos="0 0 0.02465"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f4"/></body>
+                                                                <body name="force1_f5" pos="-0.0001 0 0.0285"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f5"/></body>
+                                                                <body name="force1_f6" pos="0.0055 0 0.0285"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f6"/></body>
+                                                                <body name="force1_f7" pos="0 0 0.01362"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f7"/></body>
+                                                            </body>
+                                                            <site name="site_l_f_link1_4" pos="0.0143 0.006 0" size="0.0001" type="sphere" rgba="1 0 0 1" zaxis="0.46 1 0"/>
+                                                        </body>
+                                                    </body>
+                                                </body>
+                                            </body>
+                                            
+                                            <!-- 左手食指 -->
+                                            <body name="l_f_link2_1" pos="0.006966 -0.034912 0.1644" quat="-2.59734e-06 0.707105 2.59735e-06 0.707108">
+                                                <joint name="l_f_joint2_1" axis="0 0 1" range="0 0.6" actuatorfrcrange="-10 10"/>
+                                                <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.792157 0.819608 0.933333 1" mesh="l_f_link2_1"/>
+                                                <geom name="l_f_link2_1" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="l_f_link2_1"/>
+                                                <body name="l_f_link2_2" pos="0.017 0 0" quat="0.707105 0.707108 0 0">
+                                                    <joint name="l_f_joint2_2" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                    <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="l_f_link2_2"/>
+                                                    <geom name="l_f_link2_2" type="mesh" rgba="0.6 0.6 0.6 1" mesh="l_f_link2_2"/>
+                                                    <body name="l_f_link2_3" pos="0.043 0 0">
+                                                        <joint name="l_f_joint2_3" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                        <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="l_f_link2_3"/>
+                                                        <geom name="l_f_link2_3" type="mesh" rgba="0.6 0.6 0.6 1" mesh="l_f_link2_3" />
+                                                        <body name="l_f_link2_4" pos="0.025 0 0">
+                                                            <joint name="l_f_joint2_4" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                            <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="l_f_link2_4"/>
+                                                            <geom name="l_f_link2_4" type="mesh" rgba="0.6 0.6 0.6 1" mesh="l_f_link2_4"/>
+                                                            <body name="force2" pos="0.0425 -0.0188 -0.0055" quat="0.69101 -0.15003 -0.69101 -0.15003">
+                                                                <body name="force2_f1" pos="0 0 0.02"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f1"/></body>
+                                                                <body name="force2_f2" pos="0 0 0.0192"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f2"/></body>
+                                                                <body name="force2_f3" pos="0.00545 0 0.02"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f3"/></body>
+                                                                <body name="force2_f4" pos="0 0 0.02465"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f4"/></body>
+                                                                <body name="force2_f5" pos="-0.0001 0 0.0285"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f5"/></body>
+                                                                <body name="force2_f6" pos="0.0055 0 0.0285"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f6"/></body>
+                                                                <body name="force2_f7" pos="0 0 0.01362"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f7"/></body>
+                                                            </body>
+                                                            <site name="site_l_f_link2_4" pos="0.0143 0.006 0" size="0.0002" type="sphere" rgba="1 0 0 1" zaxis="0.46 1 0"/>
+                                                        </body>
+                                                    </body>
+                                                </body>
+                                            </body>
+                                            
+                                            <!-- 左手中指 -->
+                                            <body name="l_f_link3_1" pos="0.006966 -0.010612 0.1734" quat="-2.59734e-06 0.707105 2.59735e-06 0.707108">
+                                                <joint name="l_f_joint3_1" axis="0 0 1" range="-0.001 0.001" actuatorfrcrange="-10 10"/>
+                                                <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.792157 0.819608 0.933333 1" mesh="l_f_link3_1"/>
+                                                <geom name="l_f_link3_1" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="l_f_link3_1"/>
+                                                <body name="l_f_link3_2" pos="0.017 0 0" quat="0.707105 0.707108 0 0">
+                                                    <joint name="l_f_joint3_2" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                    <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="l_f_link3_2"/>
+                                                    <geom name="l_f_link3_2" type="mesh" rgba="0.6 0.6 0.6 1" mesh="l_f_link3_2"/>
+                                                    <body name="l_f_link3_3" pos="0.043 0 0">
+                                                        <joint name="l_f_joint3_3" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                        <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="l_f_link3_3"/>
+                                                        <geom name="l_f_link3_3" type="mesh" rgba="0.6 0.6 0.6 1" mesh="l_f_link3_3"/>
+                                                        <body name="l_f_link3_4" pos="0.025 0 0">
+                                                            <joint name="l_f_joint3_4" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                            <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="l_f_link3_4"/>
+                                                            <geom name="l_f_link3_4" type="mesh" rgba="0.6 0.6 0.6 1" mesh="l_f_link3_4"/>
+                                                            <body name="force3" pos="0.0425 -0.0188 -0.0055" quat="0.69101 -0.15003 -0.69101 -0.15003">
+                                                                <body name="force3_f1" pos="0 0 0.02"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f1"/></body>
+                                                                <body name="force3_f2" pos="0 0 0.0192"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f2"/></body>
+                                                                <body name="force3_f3" pos="0.00545 0 0.02"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f3"/></body>
+                                                                <body name="force3_f4" pos="0 0 0.02465"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f4"/></body>
+                                                                <body name="force3_f5" pos="-0.0001 0 0.0285"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f5"/></body>
+                                                                <body name="force3_f6" pos="0.0055 0 0.0285"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f6"/></body>
+                                                                <body name="force3_f7" pos="0 0 0.01362"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f7"/></body>
+                                                            </body>
+                                                            <site name="site_l_f_link3_4" pos="0.0143 0.006 0" size="0.0001" type="sphere" rgba="1 0 0 1" zaxis="0.46 1 0"/>
+                                                        </body>
+                                                    </body>
+                                                </body>
+                                            </body>
+                                            
+                                            <!-- 左手无名指 -->
+                                            <body name="left_l_f_link4_1" pos="0.006966 0.013688 0.1644" quat="0.707105 0 -0.707108 0">
+                                                <joint name="left_l_f_joint4_1" axis="0 0 1" range="0 0.6" actuatorfrcrange="-10 10"/>
+                                                <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.792157 0.819608 0.933333 1" mesh="l_f_link4_1"/>
+                                                <geom name="left_l_f_link4_1" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="l_f_link4_1" />
+                                                <body name="left_l_f_link4_2" pos="0.017 0 0" quat="0.707105 -0.707108 0 0">
+                                                    <joint name="left_l_f_joint4_2" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                    <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="l_f_link4_2"/>
+                                                    <geom name="left_l_f_link4_2" type="mesh" rgba="0.6 0.6 0.6 1" mesh="l_f_link4_2" />
+                                                    <body name="left_l_f_link4_3" pos="0.043 0 0">
+                                                        <joint name="left_l_f_joint4_3" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                        <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="l_f_link4_3"/>
+                                                        <geom name="left_l_f_link4_3" type="mesh" rgba="0.6 0.6 0.6 1" mesh="l_f_link4_3" />
+                                                        <body name="left_l_f_link4_4" pos="0.025 0 0">
+                                                            <joint name="left_l_f_joint4_4" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                            <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="l_f_link4_4"/>
+                                                            <geom name="left_l_f_link4_4" type="mesh" rgba="0.6 0.6 0.6 1" mesh="l_f_link4_4" />
+                                                            <body name="left_force4" pos="0.0425 -0.0188 -0.0055" quat="0.69101 -0.15003 -0.69101 -0.15003">
+                                                                <body name="left_force4_f1" pos="0 0 0.02"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f1"/></body>
+                                                                <body name="left_force4_f2" pos="0 0 0.0192"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f2"/></body>
+                                                                <body name="left_force4_f3" pos="0.00545 0 0.02"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f3"/></body>
+                                                                <body name="left_force4_f4" pos="0 0 0.02465"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f4"/></body>
+                                                                <body name="left_force4_f5" pos="-0.0001 0 0.0285"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f5"/></body>
+                                                                <body name="left_force4_f6" pos="0.0055 0 0.0285"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f6"/></body>
+                                                                <body name="left_force4_f7" pos="0 0 0.01362"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f7"/></body>
+                                                            </body>
+                                                            <site name="left_site_l_f_link4_4" pos="0.0143 0.006 0" size="0.0001" type="sphere" rgba="1 0 0 1" zaxis="0.46 1 0"/>
+                                                        </body>
+                                                    </body>
+                                                </body>
+                                            </body>
+                                            
+                                            <!-- 左手小指 -->
+                                            <body name="left_l_f_link5_1" pos="0.006966 0.037988 0.1504" quat="0.707105 0 -0.707108 0">
+                                                <joint name="left_l_f_joint5_1" axis="0 0 1" range="0 0.6" actuatorfrcrange="-10 10"/>
+                                                <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.792157 0.819608 0.933333 1" mesh="l_f_link5_1"/>
+                                                <geom name="left_l_f_link5_1" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="l_f_link5_1" />
+                                                <body name="left_l_f_link5_2" pos="0.017 0 0" quat="0.707105 -0.707108 0 0">
+                                                    <joint name="left_l_f_joint5_2" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                    <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="l_f_link5_2"/>
+                                                    <geom name="left_l_f_link5_2" type="mesh" rgba="0.6 0.6 0.6 1" mesh="l_f_link5_2" />
+                                                    <body name="left_l_f_link5_3" pos="0.043 0 0">
+                                                        <joint name="left_l_f_joint5_3" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                        <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="l_f_link5_3"/>
+                                                        <geom name="left_l_f_link5_3" type="mesh" rgba="0.6 0.6 0.6 1" mesh="l_f_link5_3" />
+                                                        <body name="left_l_f_link5_4" pos="0.025 0 0">
+                                                            <joint name="left_l_f_joint5_4" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                            <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="l_f_link5_4"/>
+                                                            <geom name="left_l_f_link5_4" type="mesh" rgba="0.6 0.6 0.6 1" mesh="l_f_link5_4" />
+                                                            <body name="left_force5" pos="0.0425 -0.0188 -0.0055" quat="0.69101 -0.15003 -0.69101 -0.15003">
+                                                                <body name="left_force5_f1" pos="0 0 0.02"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f1"/></body>
+                                                                <body name="left_force5_f2" pos="0 0 0.0192"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f2"/></body>
+                                                                <body name="left_force5_f3" pos="0.00545 0 0.02"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f3"/></body>
+                                                                <body name="left_force5_f4" pos="0 0 0.02465"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f4"/></body>
+                                                                <body name="left_force5_f5" pos="-0.0001 0 0.0285"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f5"/></body>
+                                                                <body name="left_force5_f6" pos="0.0055 0 0.0285"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f6"/></body>
+                                                                <body name="left_force5_f7" pos="0 0 0.01362"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f7"/></body>
+                                                            </body>
+                                                            <site name="left_site_l_f_link5_4" pos="0.0143 0.006 0" size="0.0001" type="sphere" rgba="1 0 0 1" zaxis="0.46 1 0"/>
+                                                        </body>
+                                                    </body>
+                                                </body>
+                                            </body>
+                                        </body>
+                                    </body>
+                                </body>
+                            </body>
+                        </body>
+                    </body>
+                </body>
+            </body>
+            <!-- 左臂系统（核心层级结构）           
+            <body>：物理实体，name 唯一标识，pos 为相对于父体的位置，euler/quat 为姿态（欧拉角 / 四元数）；
+            <inertial>：惯性属性（机械臂连杆的物理核心）：
+            pos：质心位置（相对于 body 原点）；
+            mass：质量（kg）；
+            diaginertia：对角转动惯量（绕 x/y/z 轴的转动惯量）；
+            <joint>：关节约束：
+            type="hinge"：铰链关节（单自由度旋转）；
+            axis="0 0 1"：旋转轴（z 轴）；
+            range：关节运动范围（弧度）；
+            actuatorfrcrange：关节最大驱动力 / 制动力；
+            <geom>：几何形状（可视化 + 碰撞检测）：
+            contype="0"/conaffinity="0"：关闭碰撞检测（仅可视化）；
+            group="1"：渲染分组（方便控制显示 / 隐藏）；
+            density="0"：无质量（仅视觉）；
+            rgba：颜色 + 透明度；
+            <site>：标记点（用于传感器 / 目标点）：
+            type="sphere"：球形标记（仅可视化）；
+            zaxis：位点的朝向（用于测距传感器）。 -->
+
+            <!-- ================= 右臂系统 (使用独立的右手网格模型) ================= -->
+            <body name="right_arm_base" pos="0 -0.5 0">
+                <inertial pos="-0.000433 -0.0000355 0.059943" mass="0.84108" diaginertia="0.001726 0.001710 0.000904"/>
+                <geom type="mesh" mesh="base_link" material="white"/>
+                
+                <body name="right_Link1" pos="0 0 0.2405">
+                    <inertial pos="0.0 0.021108 -0.025185" mass="0.59356" diaginertia="0.001266 0.001182 0.000561"/>
+                    <joint name="right_joint1" type="hinge" axis="0 0 1" range="-3.1 3.1"/>
+                    <geom type="mesh" mesh="link1" material="white"/>
+                    
+                    <body name="right_Link2" pos="0 0 0" euler="1.5708 0 1.5708">
+                        <inertial pos="0.152256 0.0 -0.006203" mass="0.86418" diaginertia="0.000892 0.007338 0.006979"/>
+                        <joint name="right_joint2" type="hinge" axis="0 0 1" range="-2.268 2.268"/>
+                        <geom type="mesh" mesh="link2" material="white"/>
+                        
+                        <body name="right_Link3" pos="0.256 0 0" euler="0 0 1.5708">
+                            <inertial pos="0.0 -0.059593 0.010569" mass="0.28963" diaginertia="0.000637 0.000156 0.000614"/>
+                            <joint name="right_joint3" type="hinge" axis="0 0 1" range="-2.355 2.355"/>
+                            <geom type="mesh" mesh="link3" material="white"/>
+                            
+                            <body name="right_Link4" pos="0 -0.21 0" euler="1.5708 0 0">
+                                <inertial pos="0.0 -0.018042 -0.021539" mass="0.23942" diaginertia="0.000286 0.000263 0.000120"/>
+                                <joint name="right_joint4" type="hinge" axis="0 0 1" range="-3.1 3.1"/>
+                                <geom type="mesh" mesh="link4" material="white"/>
+                                
+                                <body name="right_Link5" pos="0 0 0" euler="-1.5708 0 0">
+                                    <inertial pos="0.0 -0.059381 0.007368" mass="0.21880" diaginertia="0.000351 0.000105 0.000334"/>
+                                    <joint name="right_joint5" type="hinge" axis="0 0 1" range="-2.233 2.233"/>
+                                    <geom type="mesh" mesh="link5" material="white"/>
+                                    
+                                    <body name="right_Link6" pos="0 -0.144 0" euler="1.5708 0 0">
+                                        <inertial pos="0.000714 -0.000397 -0.012672" mass="0.06490" diaginertia="0.0000203 0.0000188 0.0000318"/>
+                                        <joint name="right_joint6" type="hinge" axis="0 0 1" range="-6.28 6.28"/>
+                                        <geom type="mesh" mesh="link6" material="white"/>
+
+                                        <!-- 右手手掌 (使用右手专用网格) -->
+                                        <body name="right_hand_base" pos="0 0 0" quat="1 0 0 0">
+                                            <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.75294 0.75294 0.75294 1" mesh="right_hand_base"/>
+                                            <geom type="mesh" rgba="0.75294 0.75294 0.75294 1" mesh="right_hand_base" />
+                                            
+                                            <!-- 右手拇指 (使用右手专用网格，位置姿态与左手相同) -->
+                                            <body name="r_f_link1_1" pos="0.032783 -0.023781 0.11211" quat="0.775383 -0.151562 0.0221299 -0.612635">
+                                                <joint name="r_f_joint1_1" axis="0 0 1" range="0 2.2" actuatorfrcrange="-10 10"/>
+                                                <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="r_f_link1_1"/>
+                                                <geom type="mesh" rgba="0.6 0.6 0.6 1" mesh="r_f_link1_1" />
+                                                <body name="r_f_link1_2" pos="0.0083307 0 0" quat="0.707105 0.707108 0 0">
+                                                    <joint name="r_f_joint1_2" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                    <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="r_f_link1_2"/>
+                                                    <geom name="r_f_link1_2" type="mesh" rgba="0.6 0.6 0.6 1" mesh="r_f_link1_2"/>
+                                                    <body name="r_f_link1_3" pos="0.043 0 0">
+                                                        <joint name="r_f_joint1_3" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                        <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="r_f_link1_3"/>
+                                                        <geom name="r_f_link1_3" type="mesh" rgba="0.6 0.6 0.6 1" mesh="r_f_link1_3" />
+                                                        <body name="r_f_link1_4" pos="0.025 0 0">
+                                                            <joint name="r_f_joint1_4" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                            <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="r_f_link1_4"/>
+                                                            <geom name="r_f_link1_4" type="mesh" rgba="0.6 0.6 0.6 1" mesh="r_f_link1_4"/>
+                                                            <body pos="0.0425 -0.0188 -0.0042" quat="0.69101 -0.15003 -0.69101 -0.15003">
+                                                                <body name="r_force1_f1" pos="0 0 0.02"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f1"/></body>
+                                                                <body name="r_force1_f2" pos="0 0 0.0192"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f2"/></body>
+                                                                <body name="r_force1_f3" pos="0.00545 0 0.02"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f3"/></body>
+                                                                <body name="r_force1_f4" pos="0 0 0.02465"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f4"/></body>
+                                                                <body name="r_force1_f5" pos="-0.0001 0 0.0285"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f5"/></body>
+                                                                <body name="r_force1_f6" pos="0.0055 0 0.0285"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f6"/></body>
+                                                                <body name="r_force1_f7" pos="0 0 0.01362"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f7"/></body>
+                                                            </body>
+                                                            <site name="site_r_f_link1_4" pos="0.0143 0.006 0" size="0.0001" type="sphere" rgba="1 0 0 1" zaxis="0.46 1 0"/>
+                                                        </body>
+                                                    </body>
+                                                </body>
+                                            </body>
+                                            
+                                            <!-- 右手食指 -->
+                                            <body name="r_f_link2_1" pos="0.006966 -0.034912 0.1644" quat="-2.59734e-06 0.707105 2.59735e-06 0.707108">
+                                                <joint name="r_f_joint2_1" axis="0 0 1" range="0 0.6" actuatorfrcrange="-10 10"/>
+                                                <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.792157 0.819608 0.933333 1" mesh="r_f_link2_1"/>
+                                                <geom name="r_f_link2_1" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="r_f_link2_1"/>
+                                                <body name="r_f_link2_2" pos="0.017 0 0" quat="0.707105 0.707108 0 0">
+                                                    <joint name="r_f_joint2_2" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                    <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="r_f_link2_2"/>
+                                                    <geom name="r_f_link2_2" type="mesh" rgba="0.6 0.6 0.6 1" mesh="r_f_link2_2"/>
+                                                    <body name="r_f_link2_3" pos="0.043 0 0">
+                                                        <joint name="r_f_joint2_3" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                        <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="r_f_link2_3"/>
+                                                        <geom name="r_f_link2_3" type="mesh" rgba="0.6 0.6 0.6 1" mesh="r_f_link2_3" />
+                                                        <body name="r_f_link2_4" pos="0.025 0 0">
+                                                            <joint name="r_f_joint2_4" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                            <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="r_f_link2_4"/>
+                                                            <geom name="r_f_link2_4" type="mesh" rgba="0.6 0.6 0.6 1" mesh="r_f_link2_4"/>
+                                                            <body name="r_force2" pos="0.0425 -0.0188 -0.0055" quat="0.69101 -0.15003 -0.69101 -0.15003">
+                                                                <body name="r_force2_f1" pos="0 0 0.02"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f1"/></body>
+                                                                <body name="r_force2_f2" pos="0 0 0.0192"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f2"/></body>
+                                                                <body name="r_force2_f3" pos="0.00545 0 0.02"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f3"/></body>
+                                                                <body name="r_force2_f4" pos="0 0 0.02465"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f4"/></body>
+                                                                <body name="r_force2_f5" pos="-0.0001 0 0.0285"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f5"/></body>
+                                                                <body name="r_force2_f6" pos="0.0055 0 0.0285"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f6"/></body>
+                                                                <body name="r_force2_f7" pos="0 0 0.01362"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f7"/></body>
+                                                            </body>
+                                                            <site name="site_r_f_link2_4" pos="0.0143 0.006 0" size="0.0002" type="sphere" rgba="1 0 0 1" zaxis="0.46 1 0"/>
+                                                        </body>
+                                                    </body>
+                                                </body>
+                                            </body>
+                                            
+                                            <!-- 右手中指 -->
+                                            <body name="r_f_link3_1" pos="0.006966 -0.010612 0.1734" quat="-2.59734e-06 0.707105 2.59735e-06 0.707108">
+                                                <joint name="r_f_joint3_1" axis="0 0 1" range="-0.001 0.001" actuatorfrcrange="-10 10"/>
+                                                <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.792157 0.819608 0.933333 1" mesh="r_f_link3_1"/>
+                                                <geom name="r_f_link3_1" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="r_f_link3_1"/>
+                                                <body name="r_f_link3_2" pos="0.017 0 0" quat="0.707105 0.707108 0 0">
+                                                    <joint name="r_f_joint3_2" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                    <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="r_f_link3_2"/>
+                                                    <geom name="r_f_link3_2" type="mesh" rgba="0.6 0.6 0.6 1" mesh="r_f_link3_2"/>
+                                                    <body name="r_f_link3_3" pos="0.043 0 0">
+                                                        <joint name="r_f_joint3_3" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                        <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="r_f_link3_3"/>
+                                                        <geom name="r_f_link3_3" type="mesh" rgba="0.6 0.6 0.6 1" mesh="r_f_link3_3"/>
+                                                        <body name="r_f_link3_4" pos="0.025 0 0">
+                                                            <joint name="r_f_joint3_4" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                            <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="r_f_link3_4"/>
+                                                            <geom name="r_f_link3_4" type="mesh" rgba="0.6 0.6 0.6 1" mesh="r_f_link3_4"/>
+                                                            <body name="r_force3" pos="0.0425 -0.0188 -0.0055" quat="0.69101 -0.15003 -0.69101 -0.15003">
+                                                                <body name="r_force3_f1" pos="0 0 0.02"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f1"/></body>
+                                                                <body name="r_force3_f2" pos="0 0 0.0192"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f2"/></body>
+                                                                <body name="r_force3_f3" pos="0.00545 0 0.02"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f3"/></body>
+                                                                <body name="r_force3_f4" pos="0 0 0.02465"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f4"/></body>
+                                                                <body name="r_force3_f5" pos="-0.0001 0 0.0285"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f5"/></body>
+                                                                <body name="r_force3_f6" pos="0.0055 0 0.0285"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f6"/></body>
+                                                                <body name="r_force3_f7" pos="0 0 0.01362"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f7"/></body>
+                                                            </body>
+                                                            <site name="site_r_f_link3_4" pos="0.0143 0.006 0" size="0.0001" type="sphere" rgba="1 0 0 1" zaxis="0.46 1 0"/>
+                                                        </body>
+                                                    </body>
+                                                </body>
+                                            </body>
+                                            
+                                            <!-- 右手无名指 -->
+                                            <body name="r_f_link4_1" pos="0.006966 0.013688 0.1644" quat="0.707105 0 -0.707108 0">
+                                                <joint name="r_f_joint4_1" axis="0 0 1" range="0 0.6" actuatorfrcrange="-10 10"/>
+                                                <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.792157 0.819608 0.933333 1" mesh="r_f_link4_1"/>
+                                                <geom name="r_f_link4_1" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="r_f_link4_1" />
+                                                <body name="r_f_link4_2" pos="0.017 0 0" quat="0.707105 -0.707108 0 0">
+                                                    <joint name="r_f_joint4_2" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                    <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="r_f_link4_2"/>
+                                                    <geom name="r_f_link4_2" type="mesh" rgba="0.6 0.6 0.6 1" mesh="r_f_link4_2" />
+                                                    <body name="r_f_link4_3" pos="0.043 0 0">
+                                                        <joint name="r_f_joint4_3" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                        <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="r_f_link4_3"/>
+                                                        <geom name="r_f_link4_3" type="mesh" rgba="0.6 0.6 0.6 1" mesh="r_f_link4_3" />
+                                                        <body name="r_f_link4_4" pos="0.025 0 0">
+                                                            <joint name="r_f_joint4_4" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                            <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="r_f_link4_4"/>
+                                                            <geom name="r_f_link4_4" type="mesh" rgba="0.6 0.6 0.6 1" mesh="r_f_link4_4" />
+                                                            <body name="r_force4" pos="0.0425 -0.0188 -0.0055" quat="0.69101 -0.15003 -0.69101 -0.15003">
+                                                                <body name="r_force4_f1" pos="0 0 0.02"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f1"/></body>
+                                                                <body name="r_force4_f2" pos="0 0 0.0192"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f2"/></body>
+                                                                <body name="r_force4_f3" pos="0.00545 0 0.02"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f3"/></body>
+                                                                <body name="r_force4_f4" pos="0 0 0.02465"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f4"/></body>
+                                                                <body name="r_force4_f5" pos="-0.0001 0 0.0285"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f5"/></body>
+                                                                <body name="r_force4_f6" pos="0.0055 0 0.0285"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f6"/></body>
+                                                                <body name="r_force4_f7" pos="0 0 0.01362"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f7"/></body>
+                                                            </body>
+                                                            <site name="site_r_f_link4_4" pos="0.0143 0.006 0" size="0.0001" type="sphere" rgba="1 0 0 1" zaxis="0.46 1 0"/>
+                                                        </body>
+                                                    </body>
+                                                </body>
+                                            </body>
+                                            
+                                            <!-- 右手小指 -->
+                                            <body name="r_f_link5_1" pos="0.006966 0.037988 0.1504" quat="0.707105 0 -0.707108 0">
+                                                <joint name="r_f_joint5_1" axis="0 0 1" range="0 0.6" actuatorfrcrange="-10 10"/>
+                                                <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.792157 0.819608 0.933333 1" mesh="r_f_link5_1"/>
+                                                <geom name="r_f_link5_1" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="r_f_link5_1" />
+                                                <body name="r_f_link5_2" pos="0.017 0 0" quat="0.707105 -0.707108 0 0">
+                                                    <joint name="r_f_joint5_2" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                    <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="r_f_link5_2"/>
+                                                    <geom name="r_f_link5_2" type="mesh" rgba="0.6 0.6 0.6 1" mesh="r_f_link5_2" />
+                                                    <body name="r_f_link5_3" pos="0.043 0 0">
+                                                        <joint name="r_f_joint5_3" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                        <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="r_f_link5_3"/>
+                                                        <geom name="r_f_link5_3" type="mesh" rgba="0.6 0.6 0.6 1" mesh="r_f_link5_3" />
+                                                        <body name="r_f_link5_4" pos="0.025 0 0">
+                                                            <joint name="r_f_joint5_4" axis="0 0 1" range="0 1.3" actuatorfrcrange="-10 10"/>
+                                                            <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.6 0.6 0.6 1" mesh="r_f_link5_4"/>
+                                                            <geom name="r_f_link5_4" type="mesh" rgba="0.6 0.6 0.6 1" mesh="r_f_link5_4" />
+                                                            <body name="r_force5" pos="0.0425 -0.0188 -0.0055" quat="0.69101 -0.15003 -0.69101 -0.15003">
+                                                                <body name="r_force5_f1" pos="0 0 0.02"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f1"/></body>
+                                                                <body name="r_force5_f2" pos="0 0 0.0192"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f2"/></body>
+                                                                <body name="r_force5_f3" pos="0.00545 0 0.02"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f3"/></body>
+                                                                <body name="r_force5_f4" pos="0 0 0.02465"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f4"/></body>
+                                                                <body name="r_force5_f5" pos="-0.0001 0 0.0285"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f5"/></body>
+                                                                <body name="r_force5_f6" pos="0.0055 0 0.0285"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f6"/></body>
+                                                                <body name="r_force5_f7" pos="0 0 0.01362"><geom type="mesh" rgba="1 0.3 0.3 1" mesh="f7"/></body>
+                                                            </body>
+                                                            <site name="site_r_f_link5_4" pos="0.0143 0.006 0" size="0.0001" type="sphere" rgba="1 0 0 1" zaxis="0.46 1 0"/>
+                                                        </body>
+                                                    </body>
+                                                </body>
+                                            </body>
+                                        </body>
+                                    </body>
+                                </body>
+                            </body>
+                        </body>
+                    </body>
+                </body>
+            </body>
+            <!-- 右臂系统
+            结构与左臂完全对称，仅：
+            位置：pos="0 -0.25 0.2"（y 轴负方向，与左臂反向）；
+            命名前缀：right_（如 right_joint1）、r_f_（如 r_f_link1_1）；
+            注释说明：右手手指 “悬空”（初始关节角度为 0，无接触）。 -->
+
+        <!-- </body> -->
+
+        <!-- 操作对象 -->
+
+        <!-- 左手待抓取木棍（原有） -->
+        <body name="object_left" pos="0.756 -0.0546 0.1">
+            <joint type="free"/>
+            <geom name="object_left" type="cylinder" size="0.03096 0.1" material="wood" density="540"/>
+        </body>
+        <!-- 左手待抓取木棍 -->
+        <!-- <body name="object_left" pos="0.716 0.17 0.1">
+            <joint type="free"/>
+            <geom name="object_left" type="cylinder" size="0.03096 0.1" material="wood" density="600" mass="0.2" friction="1.0 0.1 0.01"/>
+        </body> -->
+
+        <!-- <body name="object_left" pos="0.716 0.17 0.1">
+            <joint type="free" damping="0.5" armature="0.01"/>  
+            <geom name="object_left" type="cylinder" size="0.03096 0.2" material="wood" density="600" mass="0.2" friction="1.0 0.1 0.01"/>
+        </body> -->
+
+        <!-- 右手待抓取木棍（新增） -->
+        <!-- <body name="object_right" pos="0.756 -0.1546 0.1">
+            <joint type="free"/>
+            <geom name="object_right" type="cylinder" size="0.03096 0.1" material="wood" density="540"/>
+        </body> -->
+
+        <!-- 待抓取物体
+        joint type="free"：自由关节（6 自由度，可平移 + 旋转）；
+        geom type="cylinder"：圆柱形物体（木棍），size 为（半径，长度）；
+        density="540"：木材密度（kg/m³），MuJoCo 自动计算质量。 -->
+
+    </worldbody>
+
+    <actuator>
+    <!-- 执行器（<actuator>）：控制关节运动 -->
+        <!-- 左臂执行器 -->
+        <position name="left_mot_joint1" joint="left_joint1" kp="1000" kv="100" ctrlrange="-3.1 3.1" forcerange="-1000 1000"/>
+        <position name="left_mot_joint2" joint="left_joint2" kp="1000" kv="100" ctrlrange="-2.268 2.268" forcerange="-1000 1000"/>
+        <position name="left_mot_joint3" joint="left_joint3" kp="1000" kv="100" ctrlrange="-2.355 2.355" forcerange="-1000 1000"/>
+        <position name="left_mot_joint4" joint="left_joint4" kp="1000" kv="100" ctrlrange="-3.1 3.1" forcerange="-1000 1000"/>
+        <position name="left_mot_joint5" joint="left_joint5" kp="1000" kv="100" ctrlrange="-2.233 2.233" forcerange="-1000 1000"/>
+        <position name="left_mot_joint6" joint="left_joint6" kp="1000" kv="100" ctrlrange="-6.28 6.28" forcerange="-1000 1000"/>
+
+        <!-- 右臂执行器 -->
+        <position name="right_mot_joint1" joint="right_joint1" kp="1000" kv="100" ctrlrange="-3.1 3.1" forcerange="-1000 1000"/>
+        <position name="right_mot_joint2" joint="right_joint2" kp="1000" kv="100" ctrlrange="-2.268 2.268" forcerange="-1000 1000"/>
+        <position name="right_mot_joint3" joint="right_joint3" kp="1000" kv="100" ctrlrange="-2.355 2.355" forcerange="-1000 1000"/>
+        <position name="right_mot_joint4" joint="right_joint4" kp="1000" kv="100" ctrlrange="-3.1 3.1" forcerange="-1000 1000"/>
+        <position name="right_mot_joint5" joint="right_joint5" kp="1000" kv="100" ctrlrange="-2.233 2.233" forcerange="-1000 1000"/>
+        <position name="right_mot_joint6" joint="right_joint6" kp="1000" kv="100" ctrlrange="-6.28 6.28" forcerange="-1000 1000"/>
+        <!-- 机械臂关节执行器（位置控制）
+        type="position"：位置控制执行器；
+        kp="1000"：位置增益（刚度，值越大越 “硬”，响应越快）；
+        kv="100"：速度增益（阻尼，值越大越平稳）；
+        ctrlrange：控制指令范围（与关节 range 一致）；
+        forcerange：最大输出力。 -->
+
+        <!-- 左手手指执行器 -->
+        <position name="act_left_joint1_1" joint="l_f_joint1_1" kp="20" kv="1" ctrlrange="0 2.2" forcerange="-20 20"/>
+        <position name="act_left_joint1_2" joint="l_f_joint1_2" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_left_joint1_3" joint="l_f_joint1_3" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_left_joint1_4" joint="l_f_joint1_4" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_left_joint2_1" joint="l_f_joint2_1" kp="20" kv="1" ctrlrange="0 0.3" forcerange="-20 20"/>
+        <position name="act_left_joint2_2" joint="l_f_joint2_2" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_left_joint2_3" joint="l_f_joint2_3" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_left_joint2_4" joint="l_f_joint2_4" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_left_joint3_1" joint="l_f_joint3_1" kp="20" kv="1" ctrlrange="-0.0001 0.0001" forcerange="-20 20"/>
+        <position name="act_left_joint3_2" joint="l_f_joint3_2" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_left_joint3_3" joint="l_f_joint3_3" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_left_joint3_4" joint="l_f_joint3_4" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_left_joint4_1" joint="left_l_f_joint4_1" kp="20" kv="1" ctrlrange="0 0.3" forcerange="-20 20"/>
+        <position name="act_left_joint4_2" joint="left_l_f_joint4_2" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_left_joint4_3" joint="left_l_f_joint4_3" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_left_joint4_4" joint="left_l_f_joint4_4" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_left_joint5_1" joint="left_l_f_joint5_1" kp="20" kv="1" ctrlrange="0 0.6" forcerange="-20 20"/>
+        <position name="act_left_joint5_2" joint="left_l_f_joint5_2" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_left_joint5_3" joint="left_l_f_joint5_3" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_left_joint5_4" joint="left_l_f_joint5_4" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+
+        <!-- 右手手指执行器 -->
+        <position name="act_right_joint1_1" joint="r_f_joint1_1" kp="20" kv="1" ctrlrange="0 2.2" forcerange="-20 20"/>
+        <position name="act_right_joint1_2" joint="r_f_joint1_2" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_right_joint1_3" joint="r_f_joint1_3" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_right_joint1_4" joint="r_f_joint1_4" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_right_joint2_1" joint="r_f_joint2_1" kp="20" kv="1" ctrlrange="0 0.3" forcerange="-20 20"/>
+        <position name="act_right_joint2_2" joint="r_f_joint2_2" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_right_joint2_3" joint="r_f_joint2_3" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_right_joint2_4" joint="r_f_joint2_4" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_right_joint3_1" joint="r_f_joint3_1" kp="20" kv="1" ctrlrange="-0.0001 0.0001" forcerange="-20 20"/>
+        <position name="act_right_joint3_2" joint="r_f_joint3_2" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_right_joint3_3" joint="r_f_joint3_3" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_right_joint3_4" joint="r_f_joint3_4" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_right_joint4_1" joint="r_f_joint4_1" kp="20" kv="1" ctrlrange="0 0.3" forcerange="-20 20"/>
+        <position name="act_right_joint4_2" joint="r_f_joint4_2" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_right_joint4_3" joint="r_f_joint4_3" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_right_joint4_4" joint="r_f_joint4_4" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_right_joint5_1" joint="r_f_joint5_1" kp="20" kv="1" ctrlrange="0 0.6" forcerange="-20 20"/>
+        <position name="act_right_joint5_2" joint="r_f_joint5_2" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_right_joint5_3" joint="r_f_joint5_3" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <position name="act_right_joint5_4" joint="r_f_joint5_4" kp="20" kv="0.1" ctrlrange="0 1.3" forcerange="-20 20"/>
+        <!-- 手指关节执行器（位置控制）
+        增益更低（kp=20/kv=1）：手指运动更柔和，避免损坏物体；
+        出力更小（forcerange=-20 20）：符合灵巧手的轻负载特性。 -->
+    
+    </actuator>
+
+    <sensor>
+    <!-- 传感器（<sensor>）：感知环境 -->
+        <!-- 左手测距传感器 -->
+        <rangefinder name="rf_left1" site="site_l_f_link1_4" cutoff="0.1"/>
+        <rangefinder name="rf_left2" site="site_l_f_link2_4" cutoff="0.1"/>
+        <rangefinder name="rf_left3" site="site_l_f_link3_4" cutoff="0.1"/>
+        <rangefinder name="rf_left4" site="left_site_l_f_link4_4" cutoff="0.1"/>
+        <rangefinder name="rf_left5" site="left_site_l_f_link5_4" cutoff="0.1"/>
+        
+        <!-- 右手测距传感器 -->
+        <rangefinder name="rf_right1" site="site_r_f_link1_4" cutoff="0.1"/>
+        <rangefinder name="rf_right2" site="site_r_f_link2_4" cutoff="0.1"/>
+        <rangefinder name="rf_right3" site="site_r_f_link3_4" cutoff="0.1"/>
+        <rangefinder name="rf_right4" site="site_r_f_link4_4" cutoff="0.1"/>
+        <rangefinder name="rf_right5" site="site_r_f_link5_4" cutoff="0.1"/>
+        <!-- 测距传感器
+        type="rangefinder"：测距传感器；
+        site：挂载位点（手指末端的 <site>）；
+        cutoff="0.1"：最大测量距离（0.1m）。 -->
+
+        <!-- 力传感器 -->
+        <user name="TS-F-A-left1" dim="11" noise="0.0"/>
+        <user name="TS-F-A-left2" dim="11" noise="0.0"/>
+        <user name="TS-F-A-left3" dim="11" noise="0.0"/>
+        <user name="TS-F-A-left4" dim="11" noise="0.0"/>
+        <user name="TS-F-A-left5" dim="11" noise="0.0"/>
+        <user name="TS-F-A-right1" dim="11" noise="0.0"/>
+        <user name="TS-F-A-right2" dim="11" noise="0.0"/>
+        <user name="TS-F-A-right3" dim="11" noise="0.0"/>
+        <user name="TS-F-A-right4" dim="11" noise="0.0"/>
+        <user name="TS-F-A-right5" dim="11" noise="0.0"/>
+        <!-- 触觉传感器（用户自定义）
+        type="user"：用户自定义传感器；
+        dim="11"：传感器输出维度（11 维力 / 触觉数据）；
+        noise="0.0"：无噪声（仿真理想状态）。 -->
+    </sensor>
+
+    <contact>
+    <!-- 碰撞规则（<contact>）：排除不必要的碰撞 -->
+        <!-- 左手内部接触排除 -->
+        <exclude body1="left_hand_base" body2="l_f_link1_1"/>
+        <exclude body1="left_hand_base" body2="l_f_link1_2"/>
+        <exclude body1="left_hand_base" body2="l_f_link1_3"/>
+        <exclude body1="left_hand_base" body2="l_f_link1_4"/>
+        <exclude body1="left_hand_base" body2="l_f_link2_1"/>
+        <exclude body1="left_hand_base" body2="l_f_link2_2"/>
+        <exclude body1="left_hand_base" body2="l_f_link2_3"/>
+        <exclude body1="left_hand_base" body2="l_f_link2_4"/>
+        <exclude body1="left_hand_base" body2="l_f_link3_1"/>
+        <exclude body1="left_hand_base" body2="l_f_link3_2"/>
+        <exclude body1="left_hand_base" body2="l_f_link3_3"/>
+        <exclude body1="left_hand_base" body2="l_f_link3_4"/>
+        <exclude body1="left_hand_base" body2="left_l_f_link4_1"/>
+        <exclude body1="left_hand_base" body2="left_l_f_link4_2"/>
+        <exclude body1="left_hand_base" body2="left_l_f_link4_3"/>
+        <exclude body1="left_hand_base" body2="left_l_f_link4_4"/>
+        <exclude body1="left_hand_base" body2="left_l_f_link5_1"/>
+        <exclude body1="left_hand_base" body2="left_l_f_link5_2"/>
+        <exclude body1="left_hand_base" body2="left_l_f_link5_3"/>
+        <exclude body1="left_hand_base" body2="left_l_f_link5_4"/>
+
+        <!-- 右手内部接触排除 -->
+        <exclude body1="right_hand_base" body2="r_f_link1_1"/>
+        <exclude body1="right_hand_base" body2="r_f_link1_2"/>
+        <exclude body1="right_hand_base" body2="r_f_link1_3"/>
+        <exclude body1="right_hand_base" body2="r_f_link1_4"/>
+        <exclude body1="right_hand_base" body2="r_f_link2_1"/>
+        <exclude body1="right_hand_base" body2="r_f_link2_2"/>
+        <exclude body1="right_hand_base" body2="r_f_link2_3"/>
+        <exclude body1="right_hand_base" body2="r_f_link2_4"/>
+        <exclude body1="right_hand_base" body2="r_f_link3_1"/>
+        <exclude body1="right_hand_base" body2="r_f_link3_2"/>
+        <exclude body1="right_hand_base" body2="r_f_link3_3"/>
+        <exclude body1="right_hand_base" body2="r_f_link3_4"/>
+        <exclude body1="right_hand_base" body2="r_f_link4_1"/>
+        <exclude body1="right_hand_base" body2="r_f_link4_2"/>
+        <exclude body1="right_hand_base" body2="r_f_link4_3"/>
+        <exclude body1="right_hand_base" body2="r_f_link4_4"/>
+        <exclude body1="right_hand_base" body2="r_f_link5_1"/>
+        <exclude body1="right_hand_base" body2="r_f_link5_2"/>
+        <exclude body1="right_hand_base" body2="r_f_link5_3"/>
+        <exclude body1="right_hand_base" body2="r_f_link5_4"/>
+
+        <!-- 左右手之间防碰撞排除 -->
+        <exclude body1="left_hand_base" body2="right_hand_base"/>
+        <exclude body1="left_arm_base" body2="right_arm_base"/>
+
+        <!-- <exclude>：排除两个 body 之间的碰撞检测；
+        核心目的：避免机械臂自身部件（如手掌与手指、左右手之间）的无效碰撞，提升仿真效率和稳定性。 -->
+    </contact>
+</mujoco>
